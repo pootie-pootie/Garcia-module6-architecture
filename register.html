@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Register — Aetherium Archive</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/animations.css">
+</head>
+<body data-page="register">
+
+<div class="particle-layer"></div>
+
+<div class="auth-wrap">
+  <div class="auth-card glass-card glow-border reveal in-view" style="max-width:460px;">
+    <div class="auth-brand">
+      <div class="brand-icon"><i class="fa-solid fa-user-plus"></i></div>
+      <h1 class="font-display">Join the Archive</h1>
+      <p>Register as a new seeker of knowledge</p>
+    </div>
+
+    <form id="registerForm" novalidate>
+      <div class="form-group" id="nameGroup">
+        <label for="fullName">Full Name</label>
+        <input type="text" id="fullName" class="input" placeholder="e.g. Kael Ardyn">
+        <div class="field-error">Please enter your full name.</div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group" id="usernameGroup">
+          <label for="regUsername">Username</label>
+          <input type="text" id="regUsername" class="input" placeholder="Choose a username">
+          <div class="field-error">Username is required.</div>
+        </div>
+        <div class="form-group" id="studentIdGroup">
+          <label for="studentId">Student ID <span style="color:var(--text-faint)">(optional)</span></label>
+          <input type="text" id="studentId" class="input" placeholder="STU-0000">
+        </div>
+      </div>
+
+      <div class="form-group" id="emailGroup">
+        <label for="regEmail">Email</label>
+        <input type="email" id="regEmail" class="input" placeholder="you@aetherium.io">
+        <div class="field-error">Please enter a valid email.</div>
+      </div>
+
+      <div class="form-group" id="regPasswordGroup">
+        <label for="regPassword">Password</label>
+        <div class="password-field">
+          <input type="password" id="regPassword" class="input" placeholder="At least 6 characters">
+          <i class="fa-solid fa-eye toggle-eye" id="toggleEye2"></i>
+        </div>
+        <div class="field-error">Password must be at least 6 characters.</div>
+      </div>
+
+      <div class="form-group" id="confirmGroup">
+        <label for="confirmPassword">Confirm Password</label>
+        <input type="password" id="confirmPassword" class="input" placeholder="Repeat your password">
+        <div class="field-error">Passwords do not match.</div>
+      </div>
+
+      <div class="form-group">
+        <label for="regRole">Register As</label>
+        <select id="regRole" class="input">
+          <option value="student">Student</option>
+          <option value="librarian">Librarian</option>
+        </select>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">
+        <i class="fa-solid fa-user-plus"></i> Create Account
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Already registered? <a href="login.html" style="color:var(--accent);">Sign in here</a>
+    </div>
+  </div>
+</div>
+
+<script src="js/storage.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/app.js"></script>
+<script>
+  Auth.redirectIfLoggedIn();
+
+  document.getElementById('toggleEye2').addEventListener('click', () => {
+    const pw = document.getElementById('regPassword');
+    const icon = document.getElementById('toggleEye2');
+    const show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password';
+    icon.classList.toggle('fa-eye', !show);
+    icon.classList.toggle('fa-eye-slash', show);
+  });
+
+  // auto-save draft as user types (auto-save forms feature)
+  const draftKey = 'aa_register_draft';
+  const draftFields = ['fullName', 'regUsername', 'studentId', 'regEmail'];
+  const savedDraft = Storage.get(draftKey, null);
+  if (savedDraft) draftFields.forEach(id => { if (savedDraft[id]) document.getElementById(id).value = savedDraft[id]; });
+  draftFields.forEach(id => {
+    document.getElementById(id).addEventListener('input', App.debounce(() => {
+      const draft = {};
+      draftFields.forEach(f => draft[f] = document.getElementById(f).value);
+      Storage.set(draftKey, draft);
+    }, 400));
+  });
+
+  document.getElementById('registerForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = document.getElementById('fullName');
+    const username = document.getElementById('regUsername');
+    const email = document.getElementById('regEmail');
+    const password = document.getElementById('regPassword');
+    const confirm = document.getElementById('confirmPassword');
+    const role = document.getElementById('regRole').value;
+    const studentId = document.getElementById('studentId').value.trim();
+
+    let valid = true;
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
+
+    const checks = [
+      [name.value.trim().length > 1, 'nameGroup'],
+      [username.value.trim().length > 2, 'usernameGroup'],
+      [emailValid, 'emailGroup'],
+      [password.value.length >= 6, 'regPasswordGroup'],
+      [confirm.value === password.value && confirm.value.length > 0, 'confirmGroup']
+    ];
+    checks.forEach(([ok, groupId]) => {
+      document.getElementById(groupId).classList.toggle('error', !ok);
+      if (!ok) valid = false;
+    });
+
+    if (!valid) { App.toast('Please fix the highlighted fields.', 'error'); return; }
+
+    const result = Auth.register({
+      name: name.value.trim(), username: username.value.trim(), password: password.value,
+      email: email.value.trim(), role, studentId
+    });
+
+    if (result.ok) {
+      Storage.remove(draftKey);
+      App.toast('Account created! Signing you in...', 'success');
+      Auth.login({ username: username.value.trim(), password: password.value, role });
+      setTimeout(() => window.location.href = 'dashboard.html', 800);
+    } else {
+      App.toast(result.error, 'error');
+      document.getElementById('usernameGroup').classList.add('error');
+    }
+  });
+</script>
+</body>
+</html>
