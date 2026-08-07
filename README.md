@@ -55,6 +55,8 @@ All data is stored in the browser via **LocalStorage** — nothing ever leaves t
 │   └── backgrounds/
 │
 └── README.md
+└── architecture.md
+
 ```
 
 ---
